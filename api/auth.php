@@ -133,5 +133,3 @@ function handleLogout() {
     sendJSON(['success' => true, 'message' => 'Logged out successfully']);
 }
 ?>
-
-?>

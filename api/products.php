@@ -18,6 +18,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
+// Backward-compatible routing for frontend calls that omit action.
+if ($action === '') {
+    if ($method === 'POST') {
+        $action = 'create';
+    } elseif ($method === 'DELETE') {
+        $action = 'delete';
+    } elseif ($method === 'GET') {
+        if (isset($_GET['id'])) {
+            $action = 'get';
+        } elseif (isset($_GET['seller_id'])) {
+            $action = 'seller_products';
+        } elseif (isset($_GET['search']) || isset($_GET['q'])) {
+            $action = 'search';
+        } else {
+            $action = 'list';
+        }
+    }
+}
+
 switch ($action) {
     case 'create':
         if ($method === 'POST') {
@@ -83,14 +102,14 @@ function createProduct() {
     $emoji = $conn->real_escape_string($data['emoji_icon'] ?? '🍎');
     $category = $conn->real_escape_string($data['category'] ?? 'fruits');
 
-    // Verify seller exists
-    $seller_check = $conn->query("SELECT id FROM sellers WHERE id = $seller_id");
-    if ($seller_check->num_rows === 0) {
+    // Accept both sellers.id and users.id from frontend.
+    $resolvedSellerId = resolveSellerId($seller_id);
+    if (!$resolvedSellerId) {
         errorResponse('Seller not found', 404);
     }
 
     $query = "INSERT INTO products (seller_id, name, description, price, quantity_in_stock, emoji_icon, category) 
-              VALUES ($seller_id, '$name', '$description', $price, $quantity, '$emoji', '$category')";
+              VALUES ($resolvedSellerId, '$name', '$description', $price, $quantity, '$emoji', '$category')";
 
     if ($conn->query($query)) {
         successResponse('Product created successfully', ['id' => $conn->insert_id]);
@@ -146,15 +165,8 @@ function listProducts() {
         $products[] = $row;
     }
 
-    successResponse('Products retrieved', [
-        'products' => $products,
-        'pagination' => [
-            'page' => $page,
-            'limit' => $limit,
-            'total' => $total,
-            'pages' => ceil($total / $limit)
-        ]
-    ]);
+    // Frontend expects data to be a plain array.
+    successResponse('Products retrieved', $products);
 }
 
 // Update product
@@ -193,8 +205,9 @@ function updateProduct() {
 // Delete product (soft delete)
 function deleteProduct() {
     global $conn;
-    
-    $product_id = $_GET['id'] ?? null;
+    $input = json_decode(file_get_contents('php://input'), true) ?: [];
+
+    $product_id = $_GET['id'] ?? ($input['product_id'] ?? null);
 
     if (!$product_id) {
         errorResponse('Product ID required');
@@ -221,7 +234,12 @@ function getSellerProducts() {
     }
 
     $seller_id = intval($seller_id);
-    $query = "SELECT * FROM products WHERE seller_id = $seller_id ORDER BY created_at DESC";
+    $resolvedSellerId = resolveSellerId($seller_id);
+    if (!$resolvedSellerId) {
+        errorResponse('Seller not found', 404);
+    }
+
+    $query = "SELECT * FROM products WHERE seller_id = $resolvedSellerId ORDER BY created_at DESC";
     $result = $conn->query($query);
 
     $products = [];
@@ -235,8 +253,9 @@ function getSellerProducts() {
 // Search products
 function searchProducts() {
     global $conn;
-    
-    $search_term = $conn->real_escape_string($_GET['q'] ?? '');
+
+    $rawSearch = $_GET['q'] ?? ($_GET['search'] ?? '');
+    $search_term = $conn->real_escape_string($rawSearch);
     $category = $_GET['category'] ?? null;
 
     if (strlen($search_term) < 2) {
@@ -261,6 +280,28 @@ function searchProducts() {
     }
 
     successResponse('Search results', $products);
+}
+
+function resolveSellerId($sellerOrUserId) {
+    global $conn;
+
+    $sellerOrUserId = intval($sellerOrUserId);
+    if ($sellerOrUserId <= 0) {
+        return null;
+    }
+
+    $sellerResult = $conn->query("SELECT id FROM sellers WHERE id = $sellerOrUserId LIMIT 1");
+    if ($sellerResult && $sellerResult->num_rows > 0) {
+        return $sellerOrUserId;
+    }
+
+    $userResult = $conn->query("SELECT id FROM sellers WHERE user_id = $sellerOrUserId LIMIT 1");
+    if ($userResult && $userResult->num_rows > 0) {
+        $row = $userResult->fetch_assoc();
+        return intval($row['id']);
+    }
+
+    return null;
 }
 
 ?>

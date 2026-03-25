@@ -184,36 +184,36 @@ CREATE TABLE IF NOT EXISTS wishlist (
 -- Insert admin user
 INSERT INTO users (first_name, last_name, email, password, role) 
 VALUES ('Admin', 'User', 'admin@fruitshop.com', MD5('admin123'), 'admin')
-ON DUPLICATE KEY UPDATE id=id;
+ON DUPLICATE KEY UPDATE updated_at = updated_at;
 
 -- Insert sample customer
 INSERT INTO users (first_name, last_name, email, password, role, phone) 
 VALUES ('John', 'Doe', 'john@example.com', MD5('password123'), 'customer', '555-1234')
-ON DUPLICATE KEY UPDATE id=id;
+ON DUPLICATE KEY UPDATE updated_at = updated_at;
 
 -- Insert sample seller
 INSERT INTO users (first_name, last_name, email, password, role, phone) 
 VALUES ('Fresh', 'Farmer', 'farmer@fruitshop.com', MD5('seller123'), 'seller', '555-5678')
-ON DUPLICATE KEY UPDATE id=id;
+ON DUPLICATE KEY UPDATE updated_at = updated_at;
 
 -- Insert seller profile
 INSERT INTO sellers (user_id, store_name, store_description, verified)
-SELECT id, 'Fresh Fruits Farm', 'Quality fresh fruits delivered to your door', TRUE 
+SELECT users.id, 'Fresh Fruits Farm', 'Quality fresh fruits delivered to your door', TRUE 
 FROM users WHERE email = 'farmer@fruitshop.com' AND NOT EXISTS (SELECT 1 FROM sellers WHERE user_id = users.id)
-ON DUPLICATE KEY UPDATE id=id;
+;
 
 -- Insert sample products
 INSERT INTO products (seller_id, name, description, price, quantity_in_stock, emoji_icon, category) 
 SELECT s.id, 'Fresh Apples', 'Crisp and juicy red apples', 2.50, 100, '🍎', 'fruits'
 FROM sellers s WHERE s.user_id = (SELECT id FROM users WHERE email = 'farmer@fruitshop.com')
-ON DUPLICATE KEY UPDATE id=id;
+ON DUPLICATE KEY UPDATE updated_at = products.updated_at;
 
 INSERT INTO products (seller_id, name, description, price, quantity_in_stock, emoji_icon, category) 
 SELECT s.id, 'Ripe Bananas', 'Golden yellow bananas, perfectly ripe', 1.50, 150, '🍌', 'fruits'
 FROM sellers s WHERE s.user_id = (SELECT id FROM users WHERE email = 'farmer@fruitshop.com')
-ON DUPLICATE KEY UPDATE id=id;
+ON DUPLICATE KEY UPDATE updated_at = products.updated_at;
 
 INSERT INTO products (seller_id, name, description, price, quantity_in_stock, emoji_icon, category) 
 SELECT s.id, 'Sweet Oranges', 'Juicy and refreshing oranges', 3.00, 80, '🍊', 'fruits'
 FROM sellers s WHERE s.user_id = (SELECT id FROM users WHERE email = 'farmer@fruitshop.com')
-ON DUPLICATE KEY UPDATE id=id;
+ON DUPLICATE KEY UPDATE updated_at = products.updated_at;

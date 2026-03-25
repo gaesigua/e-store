@@ -4,24 +4,10 @@
  * Handles connection to MySQL/MariaDB database
  */
 
-// Database credentials
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-define('DB_NAME', 'fruitshop');
+// Keep API responses machine-readable during errors.
+ini_set('display_errors', '0');
+mysqli_report(MYSQLI_REPORT_OFF);
 
-// Create connection
-$conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-
-// Check connection
-if ($conn->connect_error) {
-    die(json_encode(['success' => false, 'message' => 'Database connection failed: ' . $conn->connect_error]));
-}
-
-// Set charset to utf8mb4
-$conn->set_charset("utf8mb4");
-
-// Define helper functions for API responses
 function sendJSON($data, $statusCode = 200) {
     http_response_code($statusCode);
     header('Content-Type: application/json');
@@ -55,4 +41,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-?>
+$dbHost = getenv('DB_HOST') ?: 'localhost';
+$dbUser = getenv('DB_USER') ?: 'root';
+$dbName = getenv('DB_NAME') ?: 'fruitshop';
+
+// Try env-configured password first, then common local defaults.
+$dbPassCandidates = [];
+$envPass = getenv('DB_PASS');
+if ($envPass !== false) {
+    $dbPassCandidates[] = $envPass;
+}
+$dbPassCandidates[] = '';
+$dbPassCandidates[] = 'root';
+$dbPassCandidates[] = 'password';
+$dbPassCandidates = array_values(array_unique($dbPassCandidates));
+
+$conn = null;
+$lastError = 'Unknown database connection error';
+
+foreach ($dbPassCandidates as $dbPass) {
+    $candidate = @new mysqli($dbHost, $dbUser, $dbPass, $dbName);
+    if (!$candidate->connect_error) {
+        $conn = $candidate;
+        break;
+    }
+    $lastError = $candidate->connect_error;
+}
+
+if (!$conn) {
+    sendJSON([
+        'success' => false,
+        'message' => 'Database connection failed. Set DB credentials in api/config.php or environment variables (DB_HOST, DB_USER, DB_PASS, DB_NAME).',
+        'details' => $lastError
+    ], 500);
+}
+
+// Set charset to utf8mb4
+$conn->set_charset('utf8mb4');

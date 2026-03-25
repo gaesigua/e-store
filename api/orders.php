@@ -18,6 +18,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
+// Backward-compatible routing for frontend calls that omit action.
+if ($action === '') {
+    if ($method === 'POST') {
+        $action = 'create_order';
+    } elseif ($method === 'PUT') {
+        $action = 'update_order_status';
+    } elseif ($method === 'GET') {
+        if (isset($_GET['id'])) {
+            $action = 'get_order';
+        } else {
+            $action = 'list_orders';
+        }
+    }
+}
+
 switch ($action) {
     case 'create_order':
         if ($method === 'POST') {
@@ -170,12 +185,61 @@ function getOrder() {
 // List user's orders
 function listOrders() {
     global $conn;
-    
+
     $user_id = $_GET['user_id'] ?? null;
+    $seller_user_id = $_GET['seller_id'] ?? null;
+    $limit = intval($_GET['limit'] ?? 0);
     $status = $_GET['status'] ?? null;
 
+    // Seller dashboard: list orders containing this seller's items.
+    if ($seller_user_id) {
+        $seller_user_id = intval($seller_user_id);
+        $query = "SELECT DISTINCT o.*
+                  FROM orders o
+                  JOIN order_items oi ON oi.order_id = o.id
+                  JOIN sellers s ON s.id = oi.seller_id
+                  WHERE s.user_id = $seller_user_id";
+
+        if ($status) {
+            $status = $conn->real_escape_string($status);
+            $query .= " AND o.status = '$status'";
+        }
+
+        $query .= " ORDER BY o.created_at DESC";
+        if ($limit > 0) {
+            $query .= " LIMIT $limit";
+        }
+
+        $result = $conn->query($query);
+        $orders = [];
+        while ($row = $result->fetch_assoc()) {
+            $orders[] = $row;
+        }
+
+        successResponse('Orders retrieved', $orders);
+    }
+
+    // Admin dashboard recent orders or all orders.
     if (!$user_id) {
-        errorResponse('User ID required');
+        $query = "SELECT * FROM orders";
+
+        if ($status) {
+            $status = $conn->real_escape_string($status);
+            $query .= " WHERE status = '$status'";
+        }
+
+        $query .= " ORDER BY created_at DESC";
+        if ($limit > 0) {
+            $query .= " LIMIT $limit";
+        }
+
+        $result = $conn->query($query);
+        $orders = [];
+        while ($row = $result->fetch_assoc()) {
+            $orders[] = $row;
+        }
+
+        successResponse('Orders retrieved', $orders);
     }
 
     $user_id = intval($user_id);
@@ -200,9 +264,9 @@ function listOrders() {
 // Update order status
 function updateOrderStatus() {
     global $conn;
-    
+
     $data = json_decode(file_get_contents("php://input"), true);
-    $order_id = $_GET['id'] ?? null;
+    $order_id = $_GET['id'] ?? ($data['order_id'] ?? null);
 
     if (!$order_id || !isset($data['status'])) {
         errorResponse('Order ID and status required');

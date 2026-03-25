@@ -418,6 +418,7 @@ class FruitShopApp {
         const formData = new FormData(e.target);
         
         const orderData = {
+            user_id: this.user?.id,
             shipping_address: `${formData.get('address')}, ${formData.get('city')}, ${formData.get('state')} ${formData.get('postalCode')}, ${formData.get('country')}`,
             payment_method: formData.get('paymentMethod'),
             items: this.cart

@@ -92,9 +92,8 @@ main {
 }
 
 main#app {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
+    display: block;
+    width: 100%;
 }
 
 /* ━━━ NAVBAR ━━━ */

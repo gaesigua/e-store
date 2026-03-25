@@ -18,6 +18,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
+// Backward-compatible routing for frontend calls that omit action.
+if ($action === '') {
+    if ($method === 'GET') {
+        if (isset($_GET['role']) && $_GET['role'] === 'all') {
+            $action = 'get_all';
+        } elseif (isset($_GET['id'])) {
+            $action = 'get_profile';
+        }
+    } elseif ($method === 'POST') {
+        $rawInput = json_decode(file_get_contents('php://input'), true) ?: [];
+        if (isset($rawInput['email']) && isset($rawInput['password']) && isset($rawInput['first_name'])) {
+            $action = 'register';
+        } elseif (isset($rawInput['email']) && isset($rawInput['password'])) {
+            $action = 'login';
+        } elseif (isset($rawInput['is_blocked']) && isset($rawInput['user_id'])) {
+            $action = 'block_user';
+        } else {
+            $action = 'update_profile';
+        }
+    }
+}
+
 switch ($action) {
     case 'register':
         if ($method === 'POST') {
@@ -165,9 +187,9 @@ function getUserProfile() {
 // Update user profile
 function updateUserProfile() {
     global $conn;
-    
+
     $data = json_decode(file_get_contents("php://input"), true);
-    $user_id = $_GET['id'] ?? null;
+    $user_id = $_GET['id'] ?? ($data['user_id'] ?? null);
 
     if (!$user_id) {
         errorResponse('User ID required');
@@ -243,9 +265,9 @@ function updateUserRole() {
 // Block user (Admin only)
 function blockUser() {
     global $conn;
-    
+
     $data = json_decode(file_get_contents("php://input"), true);
-    $user_id = $_GET['id'] ?? null;
+    $user_id = $_GET['id'] ?? ($data['user_id'] ?? null);
     $block_status = $data['is_blocked'] ?? true;
 
     if (!$user_id) {

@@ -12,7 +12,7 @@
 
   <!-- LEFT PANEL -->
   <div class="auth-visual">
-    <a href="index.html" class="auth-logo">🍃 FruitShop</a>
+    <a href="index.php" class="auth-logo">🍃 FruitShop</a>
     <div class="auth-visual-content">
       <p class="auth-tagline">Join thousands of<br>fresh fruit lovers.</p>
       <div class="fruit-float-row">
@@ -160,7 +160,7 @@
       </form>
 
       <p class="switch-link">
-        Already have an account? <a href="login.html">Sign in →</a>
+        Already have an account? <a href="login.php">Sign in →</a>
       </p>
 
     </div>
